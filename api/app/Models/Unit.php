@@ -48,6 +48,17 @@ class Unit extends Model
         return $this->hasMany(UnitLedger::class);
     }
 
+    public function scopeWithAccountTotals(\Illuminate\Database\Eloquent\Builder $query): void
+    {
+        $query->addSelect([
+            'total_charges' => \App\Services\UnitAccount::entries()
+                ->selectRaw('COALESCE(SUM(amount), 0)')
+                ->whereColumn('unit_id', 'units.id')->where('type', 'charge'),
+            'total_payments' => \App\Services\UnitAccount::entries()
+                ->selectRaw('COALESCE(SUM(amount), 0)')
+                ->whereColumn('unit_id', 'units.id')->where('type', 'payment'),
+        ]);
+    }
     /**
      * Izračunaj trenutni saldo
      */

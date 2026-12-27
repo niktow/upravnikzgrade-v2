@@ -1,7 +1,16 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+const API_BASE_URL = resolveApiBaseUrl(import.meta.env.VITE_API_BASE_URL);
+
+function resolveApiBaseUrl(rawValue: unknown): string {
+  if (typeof rawValue === "string" && rawValue.trim() !== "") {
+    return rawValue.replace(/\/$/, "");
+  }
+
+  // Fallback for local setups where .env is not present.
+  return "/api/v1";
+}
 
 export function getApiOrigin(): string {
-  return new URL(API_BASE_URL).origin;
+  return new URL(API_BASE_URL, window.location.origin).origin;
 }
 
 function readCookie(name: string): string | null {
@@ -28,8 +37,13 @@ async function request<T>(path: string, method: string, body?: unknown): Promise
     Accept: "application/json"
   };
 
+  const isFormData = body instanceof FormData;
+
   if (method !== "GET") {
-    headers["Content-Type"] = "application/json";
+    if (!isFormData) {
+      headers["Content-Type"] = "application/json";
+    }
+
     const xsrfToken = readCookie("XSRF-TOKEN");
     if (xsrfToken) {
       headers["X-XSRF-TOKEN"] = xsrfToken;
@@ -40,7 +54,7 @@ async function request<T>(path: string, method: string, body?: unknown): Promise
     method,
     credentials: "include",
     headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined
+    body: body === undefined ? undefined : isFormData ? body : JSON.stringify(body)
   });
 
   if (!response.ok) {
@@ -66,4 +80,16 @@ export function apiGet<T>(path: string): Promise<T> {
 
 export function apiPost<T>(path: string, payload: unknown): Promise<T> {
   return request<T>(path, "POST", payload);
+}
+
+export function apiPut<T>(path: string, payload: unknown): Promise<T> {
+  return request<T>(path, "PUT", payload);
+}
+
+export function apiPostForm<T>(path: string, payload: FormData): Promise<T> {
+  return request<T>(path, "POST", payload);
+}
+
+export function apiPutForm<T>(path: string, payload: FormData): Promise<T> {
+  return request<T>(path, "PUT", payload);
 }

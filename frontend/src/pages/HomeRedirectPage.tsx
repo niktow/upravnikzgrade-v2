@@ -6,7 +6,7 @@ export function HomeRedirectPage() {
   const { user, loading } = useAuth();
 
   if (loading) {
-    return <PageLoader message="Ucitavanje portala..." />;
+    return <PageLoader message="Učitavanje portala..." />;
   }
 
   if (!user) {

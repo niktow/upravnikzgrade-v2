@@ -6,7 +6,7 @@ use App\Models\HousingCommunity;
 use App\Models\Unit;
 use App\Models\Expense;
 use App\Models\UnitTypePricing;
-use App\Models\UnitLedger;
+use App\Models\UnitBillingStatement;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Log;
@@ -31,9 +31,6 @@ class BillingStatementGenerator
     public function generateForUnit(Unit $unit, string $period): \Barryvdh\DomPDF\PDF
     {
         $data = $this->prepareUnitData($unit, $period);
-        
-        // Kreiraj unos u kartici stana (ledger)
-        $this->createLedgerEntry($unit, $period, $data['totalAmount']);
         
         return Pdf::loadView('billing.statement', $data)
             ->setPaper('a4')
@@ -70,20 +67,10 @@ class BillingStatementGenerator
         $periodDate = Carbon::parse($period . '-01')->locale('sr_Latn');
         $community = $unit->housingCommunity;
         
-        // Dohvati cenu iz cenovnika za tip jedinice
-        $pricing = UnitTypePricing::getPriceForUnit($unit, $periodDate->toDateString());
-        $unitFee = $pricing ? $pricing->calculateFeeForUnit($unit) : 0;
-        
-        // Dohvati dodatne troškove za period (ako ih ima)
-        $expenses = Expense::where('housing_community_id', $community->id)
-            ->where(function ($query) use ($unit) {
-                $query->whereNull('unit_id')
-                    ->orWhere('unit_id', $unit->id);
-            })
-            ->whereYear('due_date', $periodDate->year)
-            ->whereMonth('due_date', $periodDate->month)
-            ->with('category')
-            ->get();
+        $chargeData = $this->chargeData($unit, $period);
+        $pricing = $chargeData['pricing'];
+        $unitFee = $chargeData['unitFee'];
+        $expenses = $chargeData['expenses'];
 
         // Grupiši troškove po kategorijama
         $expensesByCategory = $expenses->groupBy('category.name')->map(function ($items) {
@@ -185,42 +172,47 @@ class BillingStatementGenerator
         return $filepath;
     }
 
-    /**
-     * Kreiraj zapis u kartici stana (ledger) za mesečno zaduženje
-     * 
-     * @param Unit $unit
-     * @param string $period Format: YYYY-MM
-     * @param float $totalAmount
-     * @return void
-     */
-    protected function createLedgerEntry(Unit $unit, string $period, float $totalAmount): void
+    private function chargeData(Unit $unit, string $period): array
     {
-        // Proveri da li već postoji zaduženje za ovaj period
-        $existingCharge = UnitLedger::where('unit_id', $unit->id)
-            ->where('period', $period)
-            ->where('type', 'charge')
-            ->where('reference_type', 'billing_statement')
-            ->first();
-        
-        if ($existingCharge) {
-            return; // Već postoji zaduženje za ovaj period
-        }
+        $periodDate = Carbon::parse($period . '-01');
+        $pricing = UnitTypePricing::getPriceForUnit($unit, $periodDate->toDateString());
+        $fee = $pricing ? $pricing->calculateFeeForUnit($unit) : 0;
+        $expenses = Expense::where('housing_community_id', $unit->housing_community_id)
+            ->where(fn ($query) => $query->whereNull('unit_id')->orWhere('unit_id', $unit->id))
+            ->whereYear('due_date', $periodDate->year)
+            ->whereMonth('due_date', $periodDate->month)
+            ->with('category')
+            ->get();
 
-        if ($totalAmount <= 0) {
-            return; // Nema zaduženja
-        }
+        return ['pricing' => $pricing, 'unitFee' => $fee, 'expenses' => $expenses];
+    }
 
-        $periodDate = Carbon::parse($period . '-01')->locale('sr_Latn');
+    public function issueForUnit(Unit $unit, string $period): UnitBillingStatement
+    {
+        $data = $this->prepareUnitData($unit, $period);
+        $pdf = Pdf::loadView('billing.statement', $data)
+            ->setPaper('a4')->setOption('defaultFont', 'DejaVu Sans');
+        $path = $this->saveStatement($pdf, $period, (string) $unit->identifier);
+        $start = Carbon::parse($period . '-01')->startOfMonth();
+        $opening = (float) UnitAccount::entries()->where('unit_id', $unit->id)
+            ->whereDate('date', '<', $start->toDateString())
+            ->selectRaw("SUM(CASE WHEN type = 'charge' THEN amount ELSE -amount END) as total")
+            ->value('total');
+        $payments = (float) UnitAccount::entries()->where('unit_id', $unit->id)
+            ->where('type', 'payment')->whereYear('date', $start->year)
+            ->whereMonth('date', $start->month)->sum('amount');
 
-        // Kreiraj stavku u ledger
-        UnitLedger::createCharge(
-            $unit->id,
-            $periodDate->endOfMonth()->toDateString(),
-            $totalAmount,
-            "Mesečna uplatnica za " . $periodDate->translatedFormat('F Y'),
-            'billing_statement',
-            null,
-            $period
+        return UnitBillingStatement::updateOrCreate(
+            ['unit_id' => $unit->id, 'period' => $period],
+            [
+                'housing_community_id' => $unit->housing_community_id,
+                'opening_balance' => $opening,
+                'charges' => $data['totalAmount'],
+                'payments' => $payments,
+                'closing_balance' => round($opening + $data['totalAmount'] - $payments, 2),
+                'generated_at' => now()->toDateString(),
+                'pdf_path' => str_replace(storage_path('app') . DIRECTORY_SEPARATOR, '', $path),
+            ]
         );
     }
 }

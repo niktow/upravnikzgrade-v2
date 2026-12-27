@@ -40,7 +40,9 @@ class AuthController extends Controller
 
     public function logout(Request $request): JsonResponse
     {
-        Auth::logout();
+        /** @var \Illuminate\Auth\SessionGuard $webGuard */
+        $webGuard = Auth::guard('web');
+        $webGuard->logout();
 
         $request->session()->invalidate();
         $request->session()->regenerateToken();

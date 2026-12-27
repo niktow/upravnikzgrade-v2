@@ -16,7 +16,13 @@ const AuthContext = createContext<AuthContextValue | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(() => {
-    const raw = localStorage.getItem(AUTH_USER_STORAGE_KEY);
+    let raw: string | null = null;
+    try {
+      raw = localStorage.getItem(AUTH_USER_STORAGE_KEY);
+    } catch {
+      return null;
+    }
+
     if (!raw) {
       return null;
     }
@@ -24,7 +30,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       return JSON.parse(raw) as AuthUser;
     } catch {
-      localStorage.removeItem(AUTH_USER_STORAGE_KEY);
+      try {
+        localStorage.removeItem(AUTH_USER_STORAGE_KEY);
+      } catch {
+        // Ignore storage failures; auth state falls back to null.
+      }
       return null;
     }
   });
@@ -32,12 +42,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const saveUser = (nextUser: AuthUser | null) => {
     setUser(nextUser);
-    if (nextUser) {
-      localStorage.setItem(AUTH_USER_STORAGE_KEY, JSON.stringify(nextUser));
-      return;
-    }
+    try {
+      if (nextUser) {
+        localStorage.setItem(AUTH_USER_STORAGE_KEY, JSON.stringify(nextUser));
+        return;
+      }
 
-    localStorage.removeItem(AUTH_USER_STORAGE_KEY);
+      localStorage.removeItem(AUTH_USER_STORAGE_KEY);
+    } catch {
+      // If storage is blocked, keep state only in memory.
+    }
   };
 
   const refreshUser = async () => {

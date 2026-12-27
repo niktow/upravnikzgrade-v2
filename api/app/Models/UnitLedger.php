@@ -57,15 +57,7 @@ class UnitLedger extends Model
      */
     public static function getBalanceForUnit(int $unitId): float
     {
-        $charges = self::where('unit_id', $unitId)
-            ->where('type', 'charge')
-            ->sum('amount');
-
-        $payments = self::where('unit_id', $unitId)
-            ->where('type', 'payment')
-            ->sum('amount');
-
-        return (float) $charges - (float) $payments;
+        return \App\Services\UnitAccount::details($unitId)['current_balance'];
     }
 
     /**
@@ -73,25 +65,7 @@ class UnitLedger extends Model
      */
     public static function getBalanceDetails(int $unitId): array
     {
-        $charges = self::where('unit_id', $unitId)
-            ->where('type', 'charge')
-            ->sum('amount');
-
-        $payments = self::where('unit_id', $unitId)
-            ->where('type', 'payment')
-            ->sum('amount');
-
-        $lastEntry = self::where('unit_id', $unitId)
-            ->orderByDesc('date')
-            ->orderByDesc('id')
-            ->first();
-
-        return [
-            'total_charges' => (float) $charges,
-            'total_payments' => (float) $payments,
-            'current_balance' => (float) $charges - (float) $payments,
-            'last_entry' => $lastEntry,
-        ];
+        return \App\Services\UnitAccount::details($unitId);
     }
 
     /**

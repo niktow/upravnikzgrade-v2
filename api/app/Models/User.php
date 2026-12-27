@@ -3,16 +3,13 @@
 namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
-use Filament\Models\Contracts\FilamentUser;
-use Filament\Models\Contracts\HasName;
-use Filament\Panel;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
 
-class User extends Authenticatable implements FilamentUser, HasName
+class User extends Authenticatable
 {
     use HasApiTokens, HasFactory, Notifiable;
 
@@ -75,16 +72,4 @@ class User extends Authenticatable implements FilamentUser, HasName
         return $this->role === 'tenant';
     }
 
-    /**
-     * Da li korisnik ima pristup admin panelu
-     */
-    public function canAccessPanel(Panel $panel): bool
-    {
-        return $this->isManager();
-    }
-
-    public function getFilamentName(): string
-    {
-        return $this->name ?: $this->email;
-    }
 }

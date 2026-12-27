@@ -27,8 +27,8 @@ export function TenantHomePage() {
   return (
     <section className="space-y-2 rounded-xl border border-indigo-200 bg-white p-6 shadow-sm">
       <h2 className="text-2xl font-semibold text-indigo-900">Tenant dashboard</h2>
-      {dashboardQuery.isLoading ? <p className="text-indigo-700">Ucitavanje podataka...</p> : null}
-      {dashboardQuery.isError ? <p className="text-red-600">Greska pri ucitavanju podataka.</p> : null}
+      {dashboardQuery.isLoading ? <p className="text-indigo-700">Učitavanje podataka...</p> : null}
+      {dashboardQuery.isError ? <p className="text-red-600">Greška pri ucitavanju podataka.</p> : null}
 
       {dashboardQuery.data ? (
         <>

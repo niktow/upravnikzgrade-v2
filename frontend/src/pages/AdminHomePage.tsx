@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
 import { apiGet } from "../lib/api";
 
 interface AdminDashboardResponse {
@@ -25,8 +26,22 @@ export function AdminHomePage() {
   return (
     <section className="space-y-2 rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
       <h2 className="text-2xl font-semibold text-slate-900">Admin dashboard</h2>
-      {dashboardQuery.isLoading ? <p className="text-slate-600">Ucitavanje podataka...</p> : null}
-      {dashboardQuery.isError ? <p className="text-red-600">Greska pri ucitavanju dashboard podataka.</p> : null}
+      <div className="flex flex-wrap gap-2">
+        <Link to="/admin/oglasi" className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100">
+          Oglasi
+        </Link>
+        <Link to="/admin/generisi-racune" className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100">
+          Generiši račune
+        </Link>
+        <Link to="/admin/uvoz-izvoda" className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100">
+          Uvoz izvoda
+        </Link>
+        <Link to="/admin/reporting" className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100">
+          Reporting
+        </Link>
+      </div>
+      {dashboardQuery.isLoading ? <p className="text-slate-600">Ućitavanje podataka...</p> : null}
+      {dashboardQuery.isError ? <p className="text-red-600">Greška pri učitavanju dashboard podataka.</p> : null}
 
       {dashboardQuery.data ? (
         <>
@@ -44,19 +59,20 @@ export function AdminHomePage() {
               <p className="text-xl font-semibold text-slate-900">{dashboardQuery.data.stats.total_owners}</p>
             </article>
             <article className="rounded-lg border border-slate-200 bg-slate-50 p-3">
-              <p className="text-xs uppercase tracking-wide text-slate-500">Ukupni bilans</p>
+              <p className="text-xs uppercase tracking-wide text-slate-500">Stanje bankovnih računa</p>
               <p className="text-xl font-semibold text-slate-900">
                 {dashboardQuery.data.stats.total_balance.toFixed(2)} RSD
               </p>
+              <p className="text-xs text-slate-500">Početno stanje + uplate - isplate</p>
             </article>
             <article className="rounded-lg border border-slate-200 bg-white p-3">
-              <p className="text-xs uppercase tracking-wide text-slate-500">Mesecna zaduzenja</p>
+              <p className="text-xs uppercase tracking-wide text-slate-500">Mesečna zaduženja</p>
               <p className="text-lg font-semibold text-slate-900">
                 {dashboardQuery.data.stats.monthly_charges.toFixed(2)} RSD
               </p>
             </article>
             <article className="rounded-lg border border-slate-200 bg-white p-3">
-              <p className="text-xs uppercase tracking-wide text-slate-500">Mesecne uplate</p>
+              <p className="text-xs uppercase tracking-wide text-slate-500">Mesečne uplate</p>
               <p className="text-lg font-semibold text-slate-900">
                 {dashboardQuery.data.stats.monthly_payments.toFixed(2)} RSD
               </p>

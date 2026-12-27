@@ -21,6 +21,9 @@ class HousingCommunity extends Model
         'bank_account_number',
         'contact_email',
         'contact_phone',
+        'manager_name',
+        'manager_phone',
+        'manager_email',
         'established_at',
         'status',
         'metadata',
@@ -41,5 +44,10 @@ class HousingCommunity extends Model
         return $this->belongsToMany(Owner::class, 'owner_unit')
             ->withPivot(['ownership_share', 'starts_at', 'ends_at'])
             ->withTimestamps();
+    }
+
+    public function proposals(): HasMany
+    {
+        return $this->hasMany(CommunityProposal::class)->orderBy('position');
     }
 }

@@ -86,8 +86,7 @@ class GenerateMonthlyStatements extends Command
 
             foreach ($units as $unit) {
                 try {
-                    $pdf = $this->generator->generateForUnit($unit, $period);
-                    $filepath = $this->generator->saveStatement($pdf, $period, $unit->identifier);
+                    $this->generator->issueForUnit($unit, $period);
                     
                     $successCount++;
                     $totalStatements++;

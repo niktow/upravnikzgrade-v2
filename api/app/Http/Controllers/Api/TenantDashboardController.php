@@ -33,16 +33,7 @@ class TenantDashboardController extends Controller
                 $query->where('owners.id', $user->owner_id);
             })
             ->with(['housingCommunity:id,name', 'owners:id,full_name'])
-            ->withSum([
-                'ledgerEntries as total_charges' => function ($query) {
-                    $query->where('type', 'charge');
-                }
-            ], 'amount')
-            ->withSum([
-                'ledgerEntries as total_payments' => function ($query) {
-                    $query->where('type', 'payment');
-                }
-            ], 'amount')
+            ->withAccountTotals()
             ->orderByDesc('id')
             ->get();
 
@@ -60,10 +51,7 @@ class TenantDashboardController extends Controller
             ];
         });
 
-        $totalBalance = (float) UnitLedger::query()
-            ->whereIn('unit_id', $units->pluck('id'))
-            ->selectRaw("SUM(CASE WHEN type = 'charge' THEN amount ELSE -amount END) as balance")
-            ->value('balance');
+        $totalBalance = (float) $mappedUnits->sum('current_balance');
 
         return response()->json([
             'stats' => [
